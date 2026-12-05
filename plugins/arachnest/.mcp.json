@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "arachnest": {
+      "type": "http",
+      "url": "https://app.arachnest.com/mcp"
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "description": "Arachnest session capture: the same hook `arachnest setup` installs. It uploads a session only in projects you enabled (`arachnest enable`), with the key `arachnest setup --plugin` stored; it steps aside when setup's own copy is installed.",
+  "hooks": {
+    "Stop": [{ "hooks": [{ "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/arachnest-hook.mjs"], "timeout": 10 }] }],
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/arachnest-hook.mjs"], "timeout": 5 }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/arachnest-hook.mjs"], "timeout": 5 }] }]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "arachnest",
+  "owner": { "name": "Arachnest", "url": "https://arachnest.com" },
+  "description": "Arachnest's own Claude Code plugins.",
+  "plugins": [
+    {
+      "name": "arachnest",
+      "source": "./plugins/arachnest",
+      "description": "Decision memory for AI-assisted teams: what your projects decided, why, and who decided, with the conversation behind each decision.",
+      "category": "productivity",
+      "tags": ["decision-memory", "team-memory", "mcp"]
+    }
+  ]
+}
