@@ -36,7 +36,7 @@ From a shell, steps 1 and 2 are `claude plugin marketplace add mavesensei/arachn
 
 - **The Arachnest MCP server** (`https://app.arachnest.com/mcp`), signed in with your browser. The plugin contains no key or secret.
 - **A skill, `decision-memory`**, on when to read and when to record decisions.
-- **Session capture**: a hook that uploads a session's dialogue to your account, only in projects you enabled, with the key step 3 stored. Until then it does nothing.
+- **Session capture**: a hook that uploads a session's dialogue to your account, only in projects you enabled, with the key step 3 stored. Until then it does nothing. Everything it reads, runs and sends is listed in the plugin's README, under "What the plugin runs and sends".
 
 ## Claude Code, claude.ai chat and Cowork
 
@@ -51,6 +51,8 @@ The same plugin installs in all three. What you get in each (from Anthropic's [p
 In chat and Cowork you install the plugin from this same marketplace (`mavesensei/arachnest-plugin`) in Claude's plugin settings. Its connector then appears on the plugin's page; connect it there and sign in. You don't add a separate custom connector.
 
 Session capture needs `npx arachnest setup --plugin` on the machine Claude Code runs on. Cowork loads the plugin's hook, but in a Cowork task that setup never ran, so the hook does nothing there: no output, nothing sent. Chat ignores hooks; where it does load them, the hook does nothing, as in Cowork.
+
+Setup and the nine tools, step by step: https://arachnest.com/en/docs/claude
 
 Every other way to connect, including the browser extension for ChatGPT, claude.ai and Gemini: https://app.arachnest.com/connect.html
 
