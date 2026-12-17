@@ -1,6 +1,6 @@
 ---
 name: superpowers
-description: How Arachnest works beside the Superpowers plugin's workflow (brainstorming, writing-plans, executing-plans, subagent-driven-development). Use when brainstorming or planning starts on a topic, when a design spec is approved, when an implementation plan is saved, and when a plan's execution finishes or is abandoned, in a project with an Arachnest memory.
+description: How Arachnest works beside the Superpowers plugin's workflow (brainstorming, writing-plans, executing-plans, subagent-driven-development). Use when a question asks what was decided on a topic, whether an option is allowed, or what work is open, in a repository with docs/superpowers specs and plans; when brainstorming or planning starts on a topic; when a design spec is approved; when an implementation plan is saved; and when a plan's execution finishes or is abandoned, in a project with an Arachnest memory.
 ---
 
 # Arachnest with Superpowers
@@ -8,6 +8,10 @@ description: How Arachnest works beside the Superpowers plugin's workflow (brain
 Superpowers keeps its own record in the repository: a design spec from brainstorming (`docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`, or `docs/specs/` in older versions), an implementation plan from writing-plans (`docs/superpowers/plans/YYYY-MM-DD-<feature>.md`, or `docs/plans/`), then executing-plans or subagent-driven-development carrying it out. Those files stay as they are. Arachnest keeps the short answer beside them: which decision on each topic is current, and which work is still open, so a later session needn't re-read every old spec to find out.
 
 The topic of a fact is the question it answers ("session storage"). Reuse a topic exactly as `brain_latest_state` or `brain_search` shows it, so a new decision lands beside the one it changes.
+
+## Questions about what was decided
+
+"What do we use for X now?", "is Y still allowed?", "what's left on Z?": `brain_latest_state` with the project and the topic (or `brain_search` with the question's words) answers from the current decision, the ones it replaced, pending proposals and the open plan items. A spec or plan is worth opening after that, for the detail Arachnest doesn't carry, such as which of a plan's steps are still unticked, or for a topic it has nothing on. That spares reading every spec on a topic to work out which one is newest.
 
 ## Before brainstorming or planning on a topic
 

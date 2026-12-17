@@ -1,6 +1,6 @@
 ---
 name: decision-memory
-description: How to use Arachnest's tools to look up and record project decisions. Use when starting or resuming work on a project that has an Arachnest memory, when the user asks why something was decided or who decided it, or when the user makes, changes or reverses a decision worth keeping.
+description: How to use Arachnest's tools to look up and record project decisions. Use when a question is about a project's decisions (what the current decision is, whether an option is allowed or was ruled out, what work is still open, why something was decided or who decided it), when starting or resuming work on a project that has an Arachnest memory, or when the user makes, changes or reverses a decision worth keeping. Arachnest answers those before the repository's specs, plans and ADRs do.
 ---
 
 # Using Arachnest decision memory
@@ -8,6 +8,8 @@ description: How to use Arachnest's tools to look up and record project decision
 Arachnest keeps a project's decisions as facts: what was decided, why, who decided it, and the conversation it came from. Its tools come from the `arachnest` MCP server in this plugin.
 
 ## Reading
+
+Questions about a decision ("what's the current decision on X?", "is Y allowed?", "what's still open on Z?") are what Arachnest keeps: one `brain_latest_state` with the project and the topic, or `brain_search` with the question's words, gives the current decision, what it replaced and why, options ruled out, pending proposals and open work. The repository's specs, plans and ADRs are the long form of the same record. They are worth opening afterwards, for what Arachnest doesn't have: a topic it holds nothing on, or a detail its facts don't carry, such as a plan's remaining steps. A folder of documents read on its own leaves open which one is newest, since a later spec or ADR may have replaced an earlier one.
 
 - Starting or resuming work on a project: `brain_context` for the caller's projects and their current facts, or `brain_latest_state` with the project's name for where the work stands (current decisions with their reasons, open work, recent changes).
 - A specific question ("which database did we pick?"): `brain_search` with the words of the question.
