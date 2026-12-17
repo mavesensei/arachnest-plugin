@@ -36,6 +36,7 @@ From a shell, steps 1 and 2 are `claude plugin marketplace add mavesensei/arachn
 
 - **The Arachnest MCP server** (`https://app.arachnest.com/mcp`), signed in with your browser. The plugin contains no key or secret.
 - **A skill, `decision-memory`**, on when to read and when to record decisions.
+- **For Superpowers users**: a skill, `superpowers`, that records approved specs' decisions and saved plans as open work, and `/arachnest:import-docs [path]`, which imports a repository's existing specs, plans and ADRs after a dry run you approve. Details in the plugin's README, under "Using Arachnest with Superpowers".
 - **Session capture**: a hook that uploads a session's dialogue to your account, only in projects you enabled, with the key step 3 stored. Until then it does nothing. Everything it reads, runs and sends is listed in the plugin's README, under "What the plugin runs and sends".
 
 ## Claude Code, claude.ai chat and Cowork

@@ -17,6 +17,7 @@ In Claude Code:
 
 - **The Arachnest MCP server** (`https://app.arachnest.com/mcp`). Run `/mcp` and sign in to `arachnest` in your browser. Claude Code keeps the sign-in; the plugin contains no key or secret.
 - **A skill, `decision-memory`**, on when to read and when to record decisions.
+- **A skill, `superpowers`**, for projects that use the Superpowers plugin, and **a command, `/arachnest:import-docs`**, that imports existing specs, plans and ADRs. See "Using Arachnest with Superpowers" below.
 - **Session capture**: the same Stop, SessionStart and UserPromptSubmit hook that `arachnest setup` installs. It uploads a session's dialogue only in projects you enabled.
 
 ## Turning on session capture
@@ -50,7 +51,16 @@ No separate custom connector is needed in chat or Cowork. Details: https://claud
   - it keeps its state, a log without keys or text, and the summary cache in `~/.arachnest/` (files only you can read);
   - at SessionStart it adds the session id, the rules for recording decisions and, in an enabled project, the project's summary to Claude's context; at UserPromptSubmit it may add one line suggesting a decision be recorded, after eight of your messages without one.
 
+- **`/arachnest:import-docs`** runs `node` on `skills/import-docs/import-docs.mjs` only when you type the command. It reads the repository's spec, plan and ADR files and writes `.arachnest/imported-docs.json` in the repository; it contacts no host. What Claude records from those files goes to Arachnest through `brain_remember`, after you agree to the dry run.
+
 It contacts no other host. Full instructions: https://arachnest.com/en/docs/claude
+
+## Using Arachnest with Superpowers
+
+[Superpowers](https://github.com/obra/superpowers) keeps its record in the repository: a design spec from brainstorming (`docs/superpowers/specs/`), an implementation plan from writing-plans (`docs/superpowers/plans/`), carried out by executing-plans or subagents. Arachnest sits beside it and keeps the short answer: which decision on each topic is current, and which work is still open, so the next session doesn't re-read every old spec. Superpowers keeps writing the code.
+
+- **The `superpowers` skill**: before brainstorming or planning on a topic, Claude reads the topic's current decisions with `brain_latest_state`. When you approve a spec, it records one decision per choice the spec makes, naming the spec file and its commit, with your approving words; a decision that changes an earlier one replaces it. A saved plan becomes one open work item, closed when its execution finishes or is abandoned.
+- **`/arachnest:import-docs [path]`** imports what is already there: `docs/superpowers/specs` and `plans`, `docs/specs`, `docs/plans`, `docs/adr`, `docs/decisions` and `decisions/`, oldest first. Claude shows a dry run (files found, the facts it would record) and writes nothing until you agree. Newer decisions replace older ones on the same topic; open plans become open work. A file imported before, unchanged, is skipped: `.arachnest/imported-docs.json` remembers each file's hash (commit it, and teammates' runs skip those files too). It reads local files, so it works the same with GitHub, GitLab or Bitbucket.
 
 ## Requirements
 
