@@ -8,9 +8,10 @@
 //       JSON on stdout: the files found, oldest first, each with its
 //       sha256 (first 12), whether it was imported already (skip), draft
 //       facts, and an excerpt (why, what was chosen, options weighed).
-//   node import-docs.mjs mark [--root DIR] '[{"path", "sha256", "facts": [ids], "open": id|null}, ...]'
+//   node import-docs.mjs mark [--root DIR] '[{"path", "sha256", "facts": [ids], "tasks": {"<task title>": id}}, ...]'
 //       records imported files in DIR/.arachnest/imported-docs.json, after
 //       their brain_remember calls succeeded (one entry also works, or stdin).
+//       tasks: a plan's open work items, one per unticked task, by title.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -53,6 +54,45 @@ const firstPara = (lines) => (lines ?? []).join("\n").trim().split(/\n\s*\n/)[0]
 const clip = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
 const sha = (buf) => createHash("sha256").update(buf).digest("hex");
 
+// Whether two decisions on a topic say the same thing: a later spec or ADR
+// that restates a plan's decision doesn't replace the plan. Most content
+// words shared (Jaccard 0.5 or more), or the whole of a longer decision
+// (3 words or more) inside the other.
+// ponytail: wording only; a restatement in other words counts as a different
+// decision (the plan then shows as superseded in the dry run, with
+// supersededBy naming the document, for the agent and the user to check).
+const STOP = new Set("a an and are as be by for from in is it of on our the this that to we will with use uses used using".split(" "));
+const norm = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const content = (s) => norm(s).split(" ").filter((w) => w && !STOP.has(w));
+export function sameDecision(a, b) {
+  const x = new Set(content(a)), y = new Set(content(b));
+  if (!x.size || !y.size) return false;
+  const shared = [...x].filter((w) => y.has(w)).length;
+  if (shared / (x.size + y.size - shared) >= 0.5) return true;
+  const [short, long] = norm(a).length <= norm(b).length ? [a, b] : [b, a];
+  return content(short).length >= 3 && ` ${norm(long)} `.includes(` ${norm(short)} `);
+}
+
+// A plan's tasks: "### Task N: <title>" sections with their checkboxes, or,
+// in a plan without such headings, each checkbox line is a task. A task is
+// done when it has boxes and every one is ticked.
+export function planTasks(text) {
+  const lines = text.split("\n");
+  const box = (l) => l.match(/^\s*[-*]\s\[([ xX])\]\s*(.*)$/);
+  const heads = lines.map((l, i) => [i, l.match(/^#{2,4}\s+Task\s+\d+\s*[:.)-]\s*(.+?)\s*$/i)]).filter(([, m]) => m);
+  if (!heads.length)
+    return lines.map(box).filter(Boolean).map((m) => ({ title: m[2].replace(/\*\*/g, "").trim(), done: m[1] !== " " }));
+  return heads.map(([at, m], k) => {
+    const end = k + 1 < heads.length ? heads[k + 1][0] : lines.findIndex((l, i) => i > at && /^#{1,2}\s/.test(l));
+    const boxes = lines.slice(at + 1, end < 0 ? undefined : end).map(box).filter(Boolean);
+    return { title: m[1], done: boxes.length > 0 && boxes.every((b) => b[1] !== " ") };
+  });
+}
+// "**Status:** Abandoned …", "Status: abandoned", or a "## Status" section saying so.
+const abandonedPlan = (text) =>
+  /^\s*\*{0,2}status:?\*{0,2}:?\s*(abandoned|dropped|cancell?ed|superseded)\b/im.test(text) ||
+  /^(abandoned|dropped|cancell?ed|superseded)\b/i.test(firstPara(section(text, /^##\s+status/i)));
+
 // What a fact needs from a document, so the whole file needn't be read: why
 // (the context), what was chosen, and the options it weighed.
 function excerpt(text, full) {
@@ -82,7 +122,9 @@ function describe(root, abs, ledger) {
   const seen = ledger.files[rel];
   // sha256: the first 12 characters, as the reasoning cites it; mark hashes the file itself.
   const out = { path: rel, kind, date, title, sha256: sha256.slice(0, 12), topic: fileTopic(rel), drafts: [] };
-  if (seen?.sha256 === sha256) return { path: rel, kind, date, skip: true };
+  // Unchanged files are skipped, except a plan an earlier version imported as
+  // one item for the whole plan: it moves to one item per open task.
+  const skip = seen?.sha256 === sha256 && !(kind === "plan" && typeof seen.open === "string" && !seen.tasks);
   if (seen) out.changed = true;
   // Changed since its import: its new decisions replace these on the same topic.
   if (out.changed && seen.facts?.length) out.previousFacts = seen.facts;
@@ -104,20 +146,60 @@ function describe(root, abs, ledger) {
     const value = firstPara(section(text, /^##\s+decision/i)) || title;
     out.excerpt = excerpt(text, false);
     if (out.status === "proposed") out.excerpt.proposal = clip(value, 600);
-    if (out.status === "proposed") out.drafts.push({ kind: "open_question", topic: out.topic, value: `Decide: ${name} (${rel})` });
+    // A proposed ADR's open question names what it proposes, in the ADR's own
+    // words: "Decide: Billing read cache" alone loses the option (BENCH-2).
+    if (out.status === "proposed") out.drafts.push({ kind: "open_question", topic: out.topic, value: `Proposed, not decided: ${clip(value, 300)} (${rel})` });
     else if (out.status !== "rejected") out.drafts.push({ topic: out.topic, value });
   } else {
     const spec = text.match(/^\s*\*\*Spec:\*\*\s*`?([^`\s]+\.md)`?/m)?.[1];
-    if (spec) out.topic = fileTopic(spec);
+    if (spec) (out.topic = fileTopic(spec)), (out.spec = spec);
+    const tasks = planTasks(text);
     const open = (text.match(/^\s*[-*]\s\[ \]/gm) ?? []).length;
     const done = (text.match(/^\s*[-*]\s\[[xX]\]/gm) ?? []).length;
     out.progress = `${done}/${open + done}`;
-    out.status = open + done > 0 && open === 0 ? "finished" : "open";
-    // One open item per plan. Finished: close the one an earlier import recorded.
-    if (out.status === "open" && !seen?.open) out.drafts.push({ kind: "task", topic: out.topic, value: `Carry out the plan "${title}" (${rel})` });
-    if (out.status === "finished" && seen?.open) out.drafts.push({ factType: "event", topic: out.topic, value: `Plan "${title}" carried out`, closes: [seen.open] });
+    out.tasks = { open: tasks.filter((t) => !t.done).length, done: tasks.filter((t) => t.done).length };
+    out.status = abandonedPlan(text) ? "abandoned" : open + done > 0 && open === 0 ? "finished" : "open";
+    out.excerpt = { title };
+    // Drafts are completed in scan(), which knows whether a later decision
+    // replaced this plan's (then its unticked tasks aren't open work either).
+    out.planTasks = tasks;
+    out.recorded = seen?.tasks ?? {};
+    if (typeof seen?.open === "string") out.legacyOpen = seen.open; // 0.1.5: one item for the whole plan
   }
+  // A skipped file shows only that; scan() still needs the topics a skipped
+  // spec or ADR decides, to tell a plan it replaced.
+  if (skip) return { path: rel, kind, date, skip: true, decides: decisions(out) };
   return out;
+}
+
+// The decisions a spec or ADR records, as [{topic, value}].
+const decisions = (f) => f.decides ?? (f.drafts ?? []).filter((d) => !d.kind && !d.factType && !d.drop && !d.needsReading).map(({ topic, value }) => ({ topic, value }));
+
+// A plan's drafts: one open item per unticked task (title as written); a task
+// recorded open before and ticked now is closed, with the file and its hash
+// as the evidence; a recorded task no longer in the plan, or in a plan now
+// abandoned or superseded, is dropped. Nothing is closed without a draft the
+// dry run shows.
+function planDrafts(f) {
+  const live = f.status === "open";
+  const evidence = `${f.path} (sha256 ${f.sha256})`;
+  for (const t of f.planTasks) {
+    const id = f.recorded[t.title];
+    if (!id && live && !t.done) f.drafts.push({ kind: "task", topic: f.topic, value: t.title, task: t.title });
+    if (id && t.done) f.drafts.push({ factType: "event", topic: f.topic, value: `Task "${t.title}" ticked in ${evidence}`, closes: [id], task: t.title });
+    if (id && !t.done && !live) f.drafts.push({ drop: id, topic: f.topic, reason: `The plan is ${f.status}${f.supersededBy ? ` by ${f.supersededBy}` : ""}: ${evidence}`, task: t.title });
+  }
+  const titles = new Set(f.planTasks.map((t) => t.title));
+  for (const [title, id] of Object.entries(f.recorded))
+    if (!titles.has(title)) f.drafts.push({ drop: id, topic: f.topic, reason: `Task "${title}" is no longer in ${evidence}`, task: title });
+  // 0.1.5's item for the whole plan: done when the plan is, else replaced.
+  if (f.legacyOpen && f.status === "finished") f.drafts.push({ factType: "event", topic: f.topic, value: `Plan "${f.excerpt.title}" carried out: every task ticked in ${evidence}`, closes: [f.legacyOpen] });
+  else if (f.legacyOpen) f.drafts.push({ drop: f.legacyOpen, topic: f.topic, reason: `Replaced by one open item per unticked task of ${evidence}` });
+  delete f.planTasks;
+  // what mark's tasks starts from: minus the closed and dropped, plus the new
+  if (Object.keys(f.recorded).length) f.recordedTasks = f.recorded;
+  delete f.recorded;
+  delete f.legacyOpen;
 }
 
 export function scan(root, only) {
@@ -127,12 +209,28 @@ export function scan(root, only) {
   if (target && existsSync(target) && statSync(target).isFile() && !paths.includes(target)) paths.push(target);
   const num = (p) => Number(p.split("/").pop().match(/^(?:adr[-_]?)?(\d+)/i)?.[1] ?? 0);
   const files = paths.map((f) => describe(root, f, ledger)).sort((a, b) => a.date.localeCompare(b.date) || RANK[a.kind] - RANK[b.kind] || num(a.path) - num(b.path) || a.path.localeCompare(b.path));
+  // A plan is superseded when a later spec or ADR (in this scan) records a
+  // different decision on its topic: its unticked tasks are not open work.
+  // The plan's own decision is its spec's (the plan's **Spec:** line), or
+  // else the latest one on its topic before it. A later document restating
+  // it replaces nothing; with no decision of its own known, the plan stays
+  // open (the skill has the agent check brain_latest_state).
+  files.forEach((f, i) => {
+    if (f.kind !== "plan" || f.skip) return;
+    const onTopic = (g) => (g.kind === "plan" ? [] : decisions(g).filter((d) => d.topic === f.topic));
+    const fromSpec = f.spec ? onTopic(files.find((g) => g.path === f.spec) ?? {}).at(-1) : undefined;
+    const own = fromSpec ?? files.slice(0, i).filter((g) => g.date <= f.date).flatMap(onTopic).at(-1);
+    const later = own && files.slice(i + 1).find((g) => g.date > f.date && onTopic(g).some((d) => !sameDecision(d.value, own.value)));
+    if (later && f.status === "open") (f.status = "superseded"), (f.supersededBy = later.path);
+    planDrafts(f);
+  });
+  for (const f of files) delete f.decides, delete f.spec;
   // Within this run, a later decision on a topic replaces the earlier one.
   const last = new Map();
   for (const f of files) {
     if (f.skip) continue;
     f.drafts.forEach((d, i) => {
-      if (d.kind || d.factType) return;
+      if (d.kind || d.factType || d.drop) return;
       const prev = last.get(d.topic);
       if (prev) d.supersedes = prev;
       last.set(d.topic, `${f.path}#${i}`);
@@ -162,7 +260,12 @@ export function mark(root, entries) {
     return [e.path, sha256, e];
   });
   for (const [path, sha256, e] of rows)
-    ledger.files[path] = { sha256, facts: e.facts ?? [], open: e.open === undefined ? ledger.files[path]?.open ?? null : e.open, importedAt: new Date().toISOString() };
+    ledger.files[path] = {
+      sha256,
+      facts: e.facts ?? [],
+      ...(e.tasks !== undefined || ledger.files[path]?.tasks ? { tasks: e.tasks ?? ledger.files[path].tasks } : { open: e.open === undefined ? ledger.files[path]?.open ?? null : e.open }),
+      importedAt: new Date().toISOString(),
+    };
   mkdirSync(join(root, ".arachnest"), { recursive: true });
   writeFileSync(join(root, LEDGER), JSON.stringify(ledger, null, 2) + "\n");
 }

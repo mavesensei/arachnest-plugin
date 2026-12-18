@@ -11,7 +11,7 @@ The topic of a fact is the question it answers ("session storage"). Reuse a topi
 
 ## Questions about what was decided
 
-"What do we use for X now?", "is Y still allowed?", "what's left on Z?": `brain_latest_state` with the project and the topic (or `brain_search` with the question's words) answers from the current decision, the ones it replaced, pending proposals and the open plan items. A spec or plan is worth opening after that, for the detail Arachnest doesn't carry, such as which of a plan's steps are still unticked, or for a topic it has nothing on. That spares reading every spec on a topic to work out which one is newest.
+"What do we use for X now?", "is Y still allowed?", "what's left on Z?": `brain_latest_state` with the project and the topic (or `brain_search` with the question's words) answers from the current decision, the ones it replaced, pending proposals and the open plan items. A spec or plan is worth opening after that, for the detail Arachnest doesn't carry, such as which of a plan's steps are still unticked, or for a topic it has nothing on. That spares reading every spec on a topic to work out which one is newest. A topic name that doesn't match comes back as `topicNotFound` with the project's topics ranked best first: the first of them, then the second, is usually the topic meant (three calls in all), and `brain_search` with the question's words covers the rest.
 
 ## Before brainstorming or planning on a topic
 
@@ -28,11 +28,11 @@ Approaches the spec considered and turned down aren't decisions to record; the c
 
 ## When a plan is saved
 
-One open work item for the plan as a whole, not one per task or step: `brain_remember` with `kind: "task"`, `objectValue` naming the plan and its file (`Carry out the plan "Session cookies" (docs/superpowers/plans/2026-03-03-session-cookies.md)`), on the topic of the decision it carries out, `confirmed: true`. Keep the id it returns: it's the one to close.
+One open work item per task of the plan (its `### Task N:` headings; the steps under a task are not items): `brain_remember` with `kind: "task"`, `objectValue` the task's title exactly as the plan writes it (`Remove localStorage tokens`), `reasoning` naming the plan file, on the topic of the decision it carries out, `confirmed: true`. Keep the ids it returns: they're the ones to close.
 
-## When the plan's execution finishes or is abandoned
+## When a task is finished, or the plan is abandoned
 
-Close that item with a reason: `brain_update` with its id, `workState: "done"` (or `"dropped"` for an abandoned plan) and a `reason` such as "all tasks complete, merged in 4f5e6d7" or "replaced by the 2026-04 plan". Or, when there's a fact worth keeping about the result, `brain_remember` with `factType: "event"` and `closes: [its id]`. Work the plan left undone goes on as its own open item, on the same topic.
+When a task's boxes are all ticked, close its item: `brain_update` with its id, `workState: "done"` and a `reason` such as "ticked in the plan, merged in 4f5e6d7". Or, when there's a fact worth keeping about the result, `brain_remember` with `factType: "event"` and `closes: [its id]` (up to 10 ids in one call). When the plan is abandoned or replaced, drop its open items: `workState: "dropped"` with a reason such as "replaced by the 2026-04 plan".
 
 ## Existing specs and plans
 
